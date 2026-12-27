@@ -13,7 +13,11 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.widget.*;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.media.ThumbnailUtils;
 import java.io.File;
+import java.io.FileOutputStream;
 
 public class MainActivity extends Activity {
     private LinearLayout cards;
@@ -116,19 +120,58 @@ public class MainActivity extends Activity {
     private void refresh() {
         cards.removeAllViews();
         for (File f : Core.cards(this)) {
-            Button b = new Button(this);
-            b.setText("▶ " + Core.title(f));
-            b.setAllCaps(false);
-            b.setOnClickListener(v -> Core.playCard(this, f));
-            b.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(this).setMessage(Core.title(f) + " মুছবেন?")
-                        .setPositiveButton("হ্যাঁ", (d, w) -> { f.delete(); refresh(); })
-                        .setNegativeButton("না", null).show();
-                return true;
-            });
-            cards.addView(b);
-            Ui.style(b);
+            CardView v = new CardView(this, f);
+            v.setOnClickListener(x -> Core.playCard(this, f));
+            v.setOnLongClickListener(x -> { menu(f); return true; });
+            cards.addView(v);
         }
+    }
+
+    private void menu(File f) {
+        new AlertDialog.Builder(this).setTitle(Core.title(f))
+                .setItems(new String[]{"নাম বদলাও", "গ্যালারি থেকে ছবি দাও", "মুছে ফেলো"}, (d, which) -> {
+                    if (which == 0) {
+                        askName(f);
+                    } else if (which == 1) {
+                        getSharedPreferences("s", 0).edit().putString("pick", f.getName()).apply();
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 3);
+                    } else {
+                        Core.delete(this, f);
+                        refresh();
+                    }
+                }).show();
+    }
+
+    private void askName(File f) {
+        EditText e = new EditText(this);
+        e.setSingleLine();
+        e.setText(Core.title(f));
+        e.selectAll();
+        new AlertDialog.Builder(this).setTitle("অডিওর নাম").setView(e)
+                .setPositiveButton("সেভ", (d, w) -> { Core.rename(this, f, e.getText().toString()); refresh(); })
+                .setNegativeButton("থাক", null).show();
+    }
+
+    private void setPicture(Uri uri) {
+        File card = new File(Core.dir(this), getSharedPreferences("s", 0).getString("pick", ""));
+        if (!card.isFile()) return;
+        Core.io.execute(() -> {
+            try {
+                Bitmap full = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), uri),
+                        (decoder, info, src) -> {
+                            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                            int small = Math.min(info.getSize().getWidth(), info.getSize().getHeight());
+                            decoder.setTargetSampleSize(Math.max(1, small / 256));
+                        });
+                try (FileOutputStream o = new FileOutputStream(Core.image(this, card))) {
+                    ThumbnailUtils.extractThumbnail(full, 192, 192).compress(Bitmap.CompressFormat.PNG, 100, o);
+                }
+                Core.ui.post(this::refresh);
+            } catch (Exception e) {
+                Core.say(this, "ছবি যোগ হয়নি: " + e.getMessage());
+            }
+        });
     }
 
     private void saveLast() {
@@ -151,8 +194,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
-        if (req != 1 || res != RESULT_OK || data == null) return;
+        if (res != RESULT_OK || data == null) return;
         Uri uri = data.getData();
+        if (req == 3) { setPicture(uri); return; }
+        if (req != 1) return;
         String name = "sound";
         try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst()) name = c.getString(0).replaceAll("\\.[^.]*$", "");
@@ -160,8 +205,8 @@ public class MainActivity extends Activity {
         String title = name;
         Core.io.execute(() -> {
             try {
-                Core.save(this, title, Core.decode(this, uri));
-                Core.ui.post(this::refresh);
+                File saved = Core.save(this, title, Core.decode(this, uri));
+                Core.ui.post(() -> { refresh(); if (!isFinishing()) askName(saved); });
             } catch (Exception e) {
                 Core.say(this, "যোগ হয়নি: " + e.getMessage());
             }

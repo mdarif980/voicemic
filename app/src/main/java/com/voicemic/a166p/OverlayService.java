@@ -79,10 +79,14 @@ public class OverlayService extends Service {
         button(panel, "⏹ থামাও", Core::stopSound);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        for (File f : Core.cards(this)) button(list, "▶ " + Core.title(f), () -> Core.playCard(this, f));
+        for (File f : Core.cards(this)) {
+            CardView v = new CardView(this, f);
+            v.setOnClickListener(x -> Core.playCard(this, f));
+            list.addView(v);
+        }
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
-        panel.addView(sv, new LinearLayout.LayoutParams(-1, 350));
+        panel.addView(sv, new LinearLayout.LayoutParams(-1, 450));
         box.addView(panel, new LinearLayout.LayoutParams(600, -2));
         lp.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         wm.updateViewLayout(box, lp);

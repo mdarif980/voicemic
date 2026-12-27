@@ -22,6 +22,8 @@ final class Core {
     static final ExecutorService pipe = Executors.newSingleThreadExecutor(); // to injector
     static final Handler ui = new Handler(Looper.getMainLooper());
     static volatile boolean injecting;
+    static volatile String playing = "";   // card file name now being played
+    static volatile long playUntil;
     static volatile Runnable onChange;
     private static java.lang.Process proc;
     private static DataOutputStream out;
@@ -67,6 +69,7 @@ final class Core {
         if (proc != p) return;
         proc = null;
         injecting = false;
+        playUntil = 0;
         addLog("ইনজেকশন বন্ধ");
     }
 
@@ -75,11 +78,18 @@ final class Core {
         try { out.close(); } catch (IOException ignored) { }
         java.lang.Process p = proc;
         ui.postDelayed(p::destroy, 1500);
+        playUntil = 0;
         injecting = false;
     }
 
     /** Plays into the game mic when injection is on, otherwise on the speaker. */
     static void play(Context c, byte[] pcm) {
+        play(c, pcm, "");
+    }
+
+    static void play(Context c, byte[] pcm, String card) {
+        playing = card;
+        playUntil = android.os.SystemClock.uptimeMillis() + pcm.length * 1000L / (RATE * 2);
         DataOutputStream o = out;
         if (injecting && o != null) {
             pipe.execute(() -> {
@@ -108,6 +118,7 @@ final class Core {
     }
 
     static void stopSound() {
+        playUntil = 0;
         stopSpeaker();
         DataOutputStream o = out;
         if (injecting && o != null) pipe.execute(() -> {
@@ -131,13 +142,42 @@ final class Core {
 
     static String title(File f) { return f.getName().replaceAll("\\.pcm$", ""); }
 
-    static void save(Context c, String name, byte[] pcm) throws IOException {
+    static File image(Context c, File card) {
+        File d = new File(c.getFilesDir(), "img");
+        d.mkdirs();
+        return new File(d, title(card) + ".png");
+    }
+
+    static String clean(String name) {
         String n = name.replaceAll("[\\\\/:*?\"<>|\\n]", " ").trim();
         if (n.length() > 30) n = n.substring(0, 30);
-        if (n.isEmpty()) n = "sound";
+        return n.isEmpty() ? "sound" : n;
+    }
+
+    static void rename(Context c, File card, String name) {
+        String n = clean(name);
+        if (n.equals(title(card))) return;
+        File to = new File(dir(c), n + ".pcm");
+        for (int i = 2; to.exists(); i++) to = new File(dir(c), n + " " + i + ".pcm");
+        File oldImg = image(c, card), newImg = image(c, to);
+        if (card.renameTo(to)) {
+            newImg.delete();
+            oldImg.renameTo(newImg);
+        }
+    }
+
+    static void delete(Context c, File card) {
+        image(c, card).delete();
+        card.delete();
+    }
+
+    static File save(Context c, String name, byte[] pcm) throws IOException {
+        String n = clean(name);
         File f = new File(dir(c), n + ".pcm");
         for (int i = 2; f.exists(); i++) f = new File(dir(c), n + " " + i + ".pcm");
         try (FileOutputStream o = new FileOutputStream(f)) { o.write(pcm); }
+        image(c, f).delete();
+        return f;
     }
 
     static byte[] read(File f) throws IOException {
@@ -146,7 +186,7 @@ final class Core {
 
     static void playCard(Context c, File f) {
         io.execute(() -> {
-            try { play(c, read(f)); } catch (IOException e) { say(c, "ফাইল পড়া যায়নি"); }
+            try { play(c, read(f), f.getName()); } catch (IOException e) { say(c, "ফাইল পড়া যায়নি"); }
         });
     }
 
