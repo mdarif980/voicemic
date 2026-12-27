@@ -75,6 +75,7 @@ public class OverlayService extends Service {
         text.setHintTextColor(0xFFAAAAAA);
         panel.addView(text);
         Ui.input(text);
+        injectionButton(panel);
         button(panel, "➤ সেন্ড", () -> Core.speak(this, text.getText().toString(), null));
         button(panel, "⏹ থামাও", Core::stopSound);
         LinearLayout list = new LinearLayout(this);
@@ -90,6 +91,31 @@ public class OverlayService extends Service {
         box.addView(panel, new LinearLayout.LayoutParams(600, -2));
         lp.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         wm.updateViewLayout(box, lp);
+    }
+
+    /** One button that switches between voice injection and the real mic. */
+    private void injectionButton(LinearLayout parent) {
+        Button b = new Button(this);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> {
+            if (Core.injecting) Core.stopInjection();
+            else Core.startInjection(this);
+        });
+        parent.addView(b);
+        Runnable update = new Runnable() {
+            @Override public void run() {
+                String label = Core.injecting ? "\uD83D\uDD0A ইনজেকশন বন্ধ (আসল মাইক)" : "\uD83C\uDF99 ইনজেকশন চালু";
+                if (!label.contentEquals(b.getText())) {
+                    b.setText(label);
+                    Ui.style(b);
+                }
+                if (b.isAttachedToWindow()) b.postDelayed(this, 300);
+            }
+        };
+        b.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { b.post(update); }
+            @Override public void onViewDetachedFromWindow(View v) { b.removeCallbacks(update); }
+        });
     }
 
     private void button(LinearLayout parent, String label, Runnable action) {
