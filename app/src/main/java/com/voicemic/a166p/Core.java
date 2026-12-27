@@ -92,6 +92,7 @@ final class Core {
         playUntil = android.os.SystemClock.uptimeMillis() + pcm.length * 1000L / (RATE * 2);
         DataOutputStream o = out;
         if (injecting && o != null) {
+            preview(c, pcm);
             pipe.execute(() -> {
                 try { o.writeInt(-1); o.writeInt(pcm.length); o.write(pcm); o.flush(); }
                 catch (IOException e) { say(c, "মাইকে পাঠানো যায়নি"); }
