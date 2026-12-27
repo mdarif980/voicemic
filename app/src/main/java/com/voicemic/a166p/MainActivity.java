@@ -29,9 +29,20 @@ public class MainActivity extends Activity {
 
         field(root, "Cartesia API key", "key", true);
         field(root, "Voice ID", "voice", false);
+        TextView head = new TextView(this);
+        head.setText("\uD83C\uDF99 VoiceMic");
+        head.setTextSize(28);
+        head.setTextColor(-1);
+        head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        head.setGravity(android.view.Gravity.CENTER);
+        head.setPadding(0, pad, 0, pad);
+        head.setBackground(Ui.box(this, 22, 0xFF7C3AED, 0xFFEC4899));
+        root.addView(head, 0);
         EditText text = new EditText(this);
         text.setHint("এখানে লিখুন...");
-        root.addView(text);
+        Ui.input(text);
+        root.addView(text, new LinearLayout.LayoutParams(-1, -2));
+        Ui.input(text);
         button(root, "ভয়েস বানিয়ে পাঠাও", () -> Core.speak(this, text.getText().toString(), null));
         button(root, "শেষ ভয়েস কার্ডে সেভ", this::saveLast);
         button(root, "থামাও", Core::stopSound);
@@ -43,6 +54,9 @@ public class MainActivity extends Activity {
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "video/*"}), 1));
         status = new TextView(this);
+        status.setTextColor(0xFF7DD3FC);
+        status.setPadding(pad, pad / 2, pad, pad / 2);
+        status.setBackground(Ui.box(this, 14, 0x33000000));
         status.setTextIsSelectable(true);
         root.addView(status);
         cards = new LinearLayout(this);
@@ -50,6 +64,8 @@ public class MainActivity extends Activity {
         root.addView(cards);
         ScrollView sv = new ScrollView(this);
         sv.addView(root);
+        sv.setFillViewport(true);
+        sv.setBackground(Ui.box(this, 0, 0xFF0B0D1F, 0xFF1B1038));
         setContentView(sv);
     }
 
@@ -83,7 +99,9 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence s, int a, int b, int c) { }
             public void afterTextChanged(Editable s) { p.edit().putString(pref, s.toString().trim()).apply(); }
         });
+        Ui.input(e);
         root.addView(e);
+        Ui.input(e);
     }
 
     private void button(LinearLayout root, String label, Runnable action) {
@@ -92,6 +110,7 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setOnClickListener(v -> action.run());
         root.addView(b);
+        Ui.style(b);
     }
 
     private void refresh() {
@@ -108,6 +127,7 @@ public class MainActivity extends Activity {
                 return true;
             });
             cards.addView(b);
+            Ui.style(b);
         }
     }
 

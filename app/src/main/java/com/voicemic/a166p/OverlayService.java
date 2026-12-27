@@ -33,6 +33,7 @@ public class OverlayService extends Service {
         Button head = new Button(this);
         head.setText("🎙");
         box.addView(head, new LinearLayout.LayoutParams(150, -2));
+        Ui.paint(head, Ui.box(this, 40, 0xFF7C3AED, 0xFFEC4899));
         head.setOnTouchListener(new View.OnTouchListener() {
             float x, y;
             int sx, sy;
@@ -66,12 +67,14 @@ public class OverlayService extends Service {
         }
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(0xE6202020);
+        panel.setBackground(Ui.box(this, 18, 0xF20B0D1F, 0xF21B1038));
+        panel.setPadding(16, 16, 16, 16);
         EditText text = new EditText(this);
         text.setHint("লিখে সেন্ড...");
         text.setTextColor(-1);
         text.setHintTextColor(0xFFAAAAAA);
         panel.addView(text);
+        Ui.input(text);
         button(panel, "➤ সেন্ড", () -> Core.speak(this, text.getText().toString(), null));
         button(panel, "⏹ থামাও", Core::stopSound);
         LinearLayout list = new LinearLayout(this);
@@ -91,6 +94,7 @@ public class OverlayService extends Service {
         b.setAllCaps(false);
         b.setOnClickListener(v -> action.run());
         parent.addView(b);
+        Ui.style(b);
     }
 
     @Override public void onDestroy() {

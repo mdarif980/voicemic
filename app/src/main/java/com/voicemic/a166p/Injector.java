@@ -41,6 +41,7 @@ public final class Injector {
         Field system = at.getDeclaredField("mSystemThread");
         system.setAccessible(true);
         system.setBoolean(thread, true);
+        Constructor<?> k = Class.forName("android.app.ConfigurationController").getDeclaredConstructor(Class.forName("android.app.ActivityThreadInternal")); k.setAccessible(true); Field f = at.getDeclaredField("mConfigurationController"); f.setAccessible(true); f.set(thread, k.newInstance(thread));
         Context base = (Context) at.getDeclaredMethod("getSystemContext").invoke(thread);
         return new ContextWrapper(base) {
             @Override public String getPackageName() { return "com.android.shell"; }
