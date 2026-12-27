@@ -1,0 +1,100 @@
+package com.voicemic.a166p;
+
+import android.app.*;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.PixelFormat;
+import android.os.IBinder;
+import android.view.*;
+import android.widget.*;
+import java.io.File;
+
+public class OverlayService extends Service {
+    private WindowManager wm;
+    private LinearLayout box, panel;
+    private WindowManager.LayoutParams lp;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel("o", "Overlay", NotificationManager.IMPORTANCE_LOW));
+        startForeground(1, new Notification.Builder(this, "o").setContentTitle("VoiceMic চালু")
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now).build(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        wm = getSystemService(WindowManager.class);
+        lp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.y = 200;
+        box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        Button head = new Button(this);
+        head.setText("🎙");
+        box.addView(head, new LinearLayout.LayoutParams(150, -2));
+        head.setOnTouchListener(new View.OnTouchListener() {
+            float x, y;
+            int sx, sy;
+            boolean moved;
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                    x = e.getRawX(); y = e.getRawY(); sx = lp.x; sy = lp.y; moved = false;
+                } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                    if (Math.abs(e.getRawX() - x) + Math.abs(e.getRawY() - y) > 20) moved = true;
+                    if (moved) {
+                        lp.x = sx + (int) (e.getRawX() - x);
+                        lp.y = sy + (int) (e.getRawY() - y);
+                        wm.updateViewLayout(box, lp);
+                    }
+                } else if (e.getAction() == MotionEvent.ACTION_UP && !moved) {
+                    toggle();
+                }
+                return true;
+            }
+        });
+        wm.addView(box, lp);
+    }
+
+    private void toggle() {
+        if (panel != null) {
+            box.removeView(panel);
+            panel = null;
+            lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            wm.updateViewLayout(box, lp);
+            return;
+        }
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(0xE6202020);
+        EditText text = new EditText(this);
+        text.setHint("লিখে সেন্ড...");
+        text.setTextColor(-1);
+        text.setHintTextColor(0xFFAAAAAA);
+        panel.addView(text);
+        button(panel, "➤ সেন্ড", () -> Core.speak(this, text.getText().toString(), null));
+        button(panel, "⏹ থামাও", Core::stopSound);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (File f : Core.cards(this)) button(list, "▶ " + Core.title(f), () -> Core.playCard(this, f));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        panel.addView(sv, new LinearLayout.LayoutParams(-1, 350));
+        box.addView(panel, new LinearLayout.LayoutParams(600, -2));
+        lp.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        wm.updateViewLayout(box, lp);
+    }
+
+    private void button(LinearLayout parent, String label, Runnable action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> action.run());
+        parent.addView(b);
+    }
+
+    @Override public void onDestroy() {
+        wm.removeView(box);
+        super.onDestroy();
+    }
+}
